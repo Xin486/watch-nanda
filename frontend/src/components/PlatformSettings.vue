@@ -31,7 +31,7 @@
         <h2>Hermes 助手</h2>
         <p>连接支持 OpenAI 兼容接口的模型服务。关闭助手或更改配置会停止正在执行的助手任务，更改后请新建对话。</p>
         <label class="toggle"><input v-model="hermes.enabled" type="checkbox" :disabled="!hermes.runtime_ready">启用悬浮助手</label>
-        <p v-if="!hermes.runtime_ready">助手运行环境尚未安装。管理员可使用 setup.sh --with-hermes 安装后开启。</p>
+        <p v-if="!hermes.runtime_ready">请先在本站部署时启用可选的 Hermes 服务，再填写助手配置。</p>
         <label>API 地址<input v-model="hermes.api_base" placeholder="https://api.example.com/v1" maxlength="2048"></label>
         <label>模型名称<input v-model="hermes.model" placeholder="填写服务商提供的模型 ID" maxlength="200"></label>
         <label>API Key<input v-model="apiKey" type="password" autocomplete="new-password" :placeholder="hermes.has_api_key ? '已配置，留空保留；更换 API 地址需重填' : '填写 API Key'" maxlength="4096"></label>

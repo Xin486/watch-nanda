@@ -118,8 +118,12 @@ def hermes_settings():
 def public_hermes():
     config = hermes_settings()
     cli = os.getenv('HERMES_CLI') or load_site().get('HERMES_CLI', '')
-    return {k: config[k] for k in ('enabled', 'api_base', 'model', 'revision')} | {
-        'has_api_key': bool(config['api_key']), 'runtime_ready': bool(cli and Path(cli).is_file())}
+    # In Compose the launcher lives in the optional bridge image.
+    container = os.getenv('HERMES_CONTAINER')
+    ready = bool(cli and Path(cli).is_file()) if container is None else container == '1'
+    return {k: config[k] for k in ('api_base', 'model', 'revision')} | {
+        'enabled': config['enabled'] and container != '0',
+        'has_api_key': bool(config['api_key']), 'runtime_ready': ready}
 
 
 def branding():

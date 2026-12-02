@@ -21,6 +21,14 @@
 
 ## 快速开始
 
+Linux 已安装 Docker Engine 和 Compose 时，可在仓库根目录执行下列命令。将地址和管理网段换为本站实际值。
+
+```bash
+python3 scripts/docker_deploy.py --host monitor.example.org --admin-network 10.20.0.0/24
+```
+
+默认启动 HTTPS 3000、监控后端和独立 MySQL。已有 MySQL、可选助手、持久化目录和升级方式见 [Docker 部署](docs/DOCKER.md)。
+
 监控中心使用 Linux，运行环境为 Python 3.10–3.12、Node.js 18+、MySQL 8+。在仓库根目录执行，先将地址替换为本站 IP 或域名：
 
 ```bash

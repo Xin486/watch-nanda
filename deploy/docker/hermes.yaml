@@ -1,0 +1,34 @@
+services:
+  backend:
+    environment:
+      HERMES_CONTAINER: "1"
+  hermes:
+    build:
+      context: .
+      dockerfile: deploy/docker/Dockerfile
+      target: hermes
+    network_mode: service:backend
+    depends_on:
+      backend: { condition: service_healthy, restart: true }
+    init: true
+    restart: unless-stopped
+    stop_grace_period: 60s
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      HERMES_CLI: /home/hermes/.local/bin/hermes
+      HERMES_CONFIG_FILE: /bridge-config/web-config.json
+      HERMES_CHAT_WORKSPACE: /home/hermes/workspace
+      WATCH_NANDA_MONITOR_URL: http://127.0.0.1:7980/api/servers
+    volumes:
+      - bridge-config:/bridge-config:ro
+      - hermes-data:/home/hermes/data
+      - hermes-workspace:/home/hermes/workspace
+    healthcheck:
+      test: ["CMD", "python", "-c", "import socket; socket.create_connection(('127.0.0.1',7981),3).close()"]
+      interval: 20s
+      timeout: 5s
+      retries: 3
+volumes:
+  hermes-data:
+  hermes-workspace:

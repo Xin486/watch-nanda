@@ -29,6 +29,7 @@ agent/config.json
 
 # 本地分析报告、部署审计与截图
 /outputs/
+/deploy/docker/source/hermes.bundle
 
 # 编辑器及系统文件
 .vscode/

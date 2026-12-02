@@ -142,7 +142,7 @@ def save_hermes(data: HermesSettings, request: Request):
                 if not base or not model or not key:
                     raise ValueError('开启助手前请填写 API 地址、模型和 API Key')
                 if not config.public_hermes()['runtime_ready']:
-                    raise ValueError('助手运行环境未安装，请先运行 setup.sh --with-hermes')
+                    raise ValueError('助手运行环境未安装，请先在本站部署时启用可选的 Hermes 服务')
             value = {'enabled': data.enabled, 'api_base': base, 'model': model, 'api_key': key}
             changed = any(value[k] != previous[k] for k in value)
             if changed:

@@ -1,0 +1,64 @@
+name: watch-nanda
+services:
+  backend:
+    build:
+      context: .
+      dockerfile: deploy/docker/Dockerfile
+      target: backend
+      args:
+        AGENT_BUILD_IMAGE: ${AGENT_BUILD_IMAGE:-quay.io/pypa/manylinux2014_x86_64}
+    restart: unless-stopped
+    init: true
+    stop_grace_period: 2m
+    ports:
+      - "${BIND_ADDRESS:-0.0.0.0}:${HTTPS_PORT:-3000}:8443"
+    extra_hosts:
+      - host.docker.internal:host-gateway
+    environment:
+      DB_HOST: ${DB_HOST:?set the database host}
+      DB_PORT: ${DB_PORT:-3306}
+      DB_NAME: ${DB_NAME:-monitor_db}
+      DB_USER: ${DB_USER:-monitor}
+      WATCH_NANDA_HTTPS_HOST: ${SITE_HOST:?set the site IP or hostname}
+      WATCH_NANDA_FRONTEND_PORT: ${HTTPS_PORT:-3000}
+      ADMIN_NETWORKS: ${ADMIN_NETWORKS:?set trusted management CIDRs}
+      WATCH_NANDA_TLS_CA: /etc/node-monitor/tls/ca.crt
+      WATCH_NANDA_TLS_CERT: /etc/node-monitor/tls/server.crt
+      WATCH_NANDA_TLS_KEY: /etc/node-monitor/tls/server.key
+      HERMES_CONFIG_FILE: /bridge-config/web-config.json
+      HERMES_CONTAINER: "0"
+    volumes:
+      - ./.runtime/docker/security:/etc/node-monitor
+      - ./.runtime/docker/runtime:/app/.runtime
+      - ./.runtime/docker/ssh:/root/.ssh
+      - bridge-config:/bridge-config
+      - serving:/serving
+    secrets: [db_password]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:7980/api/servers', timeout=4).close()"]
+      interval: 15s
+      timeout: 6s
+      retries: 4
+      start_period: 2m
+  web:
+    build:
+      context: .
+      dockerfile: deploy/docker/Dockerfile
+      target: web
+    network_mode: service:backend
+    depends_on:
+      backend: { condition: service_healthy, restart: true }
+    volumes:
+      - serving:/serving:ro
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-kfSs", "-o", "/dev/null", "https://127.0.0.1:8443/api/servers"]
+      interval: 20s
+      timeout: 5s
+      retries: 3
+
+secrets:
+  db_password: {file: ./.runtime/docker/db-password}
+volumes:
+  serving:
+  bridge-config:
