@@ -21,44 +21,32 @@
 
 ## 快速开始
 
-Linux 已安装 Docker Engine 和 Compose 时，可在仓库根目录执行下列命令。将地址和管理网段换为本站实际值。
+在 Linux 主机安装 Docker Engine、Compose v2.20+ 和 Python 3。在仓库根目录执行，将地址和管理网段换为本站实际值。
 
 ```bash
 python3 scripts/docker_deploy.py --host monitor.example.org --admin-network 10.20.0.0/24
 ```
 
-默认启动 HTTPS 3000、监控后端和独立 MySQL。已有 MySQL、可选助手、持久化目录和升级方式见 [Docker 部署](docs/DOCKER.md)。
-
-监控中心使用 Linux，运行环境为 Python 3.10–3.12、Node.js 18+、MySQL 8+。在仓库根目录执行，先将地址替换为本站 IP 或域名：
-
-```bash
-sudo bash setup.sh --host <本站IP或域名>
-# 自选 HTTPS 端口并准备可选助手（首次安装默认关闭）
-sudo bash setup.sh --host <本站IP或域名> --port 8443 --with-hermes
-```
-
-初始化会准备运行时、依赖、数据库、HTTPS 和本机架构 Agent 包，然后启动服务。默认在 root/systemd 环境安装自启服务；其他环境使用后台模式。
-
-完成后访问脚本输出的 **HTTPS 地址**，并在浏览器信任本站 CA。在“设置”核对节点可访问的上报地址；如需助手，填写兼容 API 的地址、模型 ID 与密钥后开启。跨网络部署见 [模板部署](docs/PORTABLE_DEPLOYMENT.md)；已有数据库只做增量迁移，不重新导入 `monitor_db.sql`。
+默认启动 HTTPS 3000、监控后端和独立 MySQL。访问脚本输出的地址，信任本站 CA，并在“设置”填写节点可访问的 Agent 上报地址。离线镜像、已有 MySQL 和可选 Hermes 见 [Docker Compose 部署](docs/DOCKER.md)。
 
 ## 日常操作
 
-在仓库根目录、使用安装时的账户执行；systemd 模式需相应管理权限：
+在本站 Compose 部署目录执行。
 
 ```bash
-bash start.sh            # 启动
-bash start.sh --restart  # 重启，加载新配置
-bash stop.sh             # 停止平台，保留数据库
-sudo bash install-agent.sh  # 交互安装节点 Agent
+docker compose ps                       # 查看容器状态
+docker compose logs --tail 100 backend  # 查看后端日志
+docker compose up -d --wait             # 启动或应用 Compose 配置
+docker compose down                     # 停止并保留数据卷
 ```
 
-数据库等配置在 `backend/.env`，模板见 [backend/.env.example](backend/.env.example)。环境变量优先；真实配置、密码和密钥不提交到 Git。
+站点参数保存在根目录 `.env`，数据库密码、证书和 SSH 密钥保存在 `.runtime/docker/`。升级、备份及回退见 [Docker Compose 部署](docs/DOCKER.md)。
 
 ## 文档导航
 
 | 要做什么 | 查看文档 |
 | --- | --- |
-| 安装、升级、备份或故障恢复 | [部署与升级](docs/DEPLOYMENT.md) |
+| 安装、升级、备份或故障恢复 | [Docker Compose 部署](docs/DOCKER.md) |
 | 接入节点、构建 Agent、签发 Token 或安装回滚 | [Agent 接入说明](agent/README.md) |
 | 配置 Hermes 悬浮聊天与后台任务 | [Hermes 接入说明](docs/HERMES_CHAT.md) |
 | 查找代码、理解采集/历史/SSE 及数据口径 | [项目架构](docs/PROJECT_CONTEXT.md) |
@@ -70,7 +58,7 @@ backend/            REST、SSE、采集调度和网页运维
 frontend/           控制台、大屏与管理页面
 agent/              节点采样、HTTPS 上报及安装器
 scripts/            初始化、升级与启停编排
-deploy/production/  Nginx 与雷池配置参考
+deploy/docker/      镜像构建和可选 Compose 服务
 docs/               架构、部署和 Hermes 说明
 ```
 

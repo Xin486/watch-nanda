@@ -17,6 +17,29 @@ python3 scripts/docker_deploy.py --host monitor.example.org --port 3000 \
 
 如构建机无法克隆 GitHub，可把含项目固定提交的官方 Hermes Git bundle 放在 `deploy/docker/source/hermes.bundle`。构建时会校验 Git 对象和提交，源码包只在构建步骤中挂载。运行时依赖仍需从其发行源获取。
 
+## 离线部署
+
+从 [GitHub Releases](https://github.com/Xin486/watch-nanda/releases) 下载同一版本的源码 ZIP、Linux amd64 镜像包和 SHA-256 校验文件。以 `v2026.12.02` 为例，在下载目录执行。
+
+```bash
+sha256sum -c watch-nanda-v2026.12.02-SHA256SUMS.txt
+docker load -i watch-nanda-linux-amd64-20261202.tar.gz
+unzip watch-nanda-v2026.12.02-source.zip
+cd watch-nanda-v2026.12.02
+python3 scripts/docker_deploy.py --configure-only --host monitor.example.org \
+  --admin-network 10.20.0.0/24
+printf '\nMYSQL_IMAGE=mysql:8.0\n' >> .env
+docker compose up -d --no-build --pull never --wait
+```
+
+上面的 `MYSQL_IMAGE` 对应此离线包内置的 MySQL 镜像。使用已有数据库时，在配置步骤添加 `--external-db` 等连接参数，并跳过 `MYSQL_IMAGE` 设置。需要 Hermes 时，在配置步骤添加 `--with-hermes`。
+
+## 网页设置
+
+- **Agent 上报入口**填写节点可访问的 HTTPS 地址和端口。可按 CIDR 配置不同入口，重叠时最具体的网段优先。设置变更用于后续安装和重部署。
+- **证书来源**可选本站 CA、系统信任链或自定义 PEM CA 公钥证书。上报地址应与入口证书匹配。
+- **Hermes**先随 Compose 部署可选服务，再填写 API 地址、模型 ID 和密钥并开启。更换 API 地址时需重新填写密钥。关闭或修改助手配置会停止当前任务。
+
 ## 已有 MySQL
 
 ```bash
@@ -42,16 +65,21 @@ SSH 加密密钥必须由容器后端用户拥有（默认 UID 0），模式 600
 
 ## 日常使用
 
+在本站 Compose 部署目录执行。使用外部 MySQL 的站点，由其原有运维流程管理数据库。
+
 ```bash
-docker compose up -d --wait           # 启动已构建版本
-docker compose ps
-docker compose logs --tail 100 backend
-docker compose down                   # 停止，保留数据卷
-docker compose up -d --build --wait   # 源码更新后重新构建并等待就绪
+docker compose ps                      # 查看运行与健康状态
+docker compose logs --tail 100 backend # 查看后端日志
+docker compose up -d --wait            # 启动或应用 Compose 配置
+docker compose down                    # 停止，保留数据卷
 ```
 
 根目录 `.env` 保存非秘密站点选项和启用的 Compose 文件。`.runtime/docker/` 保存站点文件和数据库连接密码。内置 MySQL 数据在 `mysql-data` 卷。备份应包括 MySQL 一致性备份、站点目录、根目录 `.env` 和启用的助手卷。带 `-v` 的 down 会删除 Compose 数据卷。
 
 后端镜像包含构建架构对应的独立 Agent 安装包。管理其他 CPU 架构的节点时，用该架构构建相同源码版本的 Agent 包，将对应归档只读挂载到 `/app/agent/dist/node-monitor-agent-linux-<架构>.tar.gz`。中心只发布 HTTPS 端口，Uvicorn 和助手均为单进程回环服务。一个数据库同时只运行一个监控后端。
 
-验收时用本站 CA 检查首页和节点 API，打开实时看板并观察 SSH 节点跨采集周期更新。回退到原服务前先停止容器后端，恢复原入口及原服务启动策略，按原流程检查数据库和节点状态。
+## 升级与回退
+
+升级前结束网页终端、Agent 部署和 Hermes 任务，保存当前版本、镜像及站点备份。源码部署更新到目标版本后执行 `docker compose up -d --build --wait`。离线部署导入目标版本镜像、更新同版本的 Compose 文件，再执行 `docker compose up -d --no-build --pull never --wait`。沿用原部署目录、项目名和持久化数据。
+
+用本站 CA 检查 HTTPS 首页和节点 API，打开实时看板验证 SSE，并观察 SSH 节点跨采集周期更新。已有 Agent 节点应继续上报。回退时恢复匹配的 Compose 文件和镜像，再启动并验证。已有库只做增量结构变更，回退应用时保留数据库及其历史。
